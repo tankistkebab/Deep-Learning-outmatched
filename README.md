@@ -16,7 +16,7 @@ Beyond benchmarking classical tree-based models and MLPs on OpenML tabular datas
 * **OpenML Tabular Benchmark (5 Datasets, 5 Seeds):** Reproduces core findings on 5 binary numerical classification datasets (`electricity`, `california`, `credit`, `bank-marketing`, `eye_movements`) with strict leakage-free preprocessing (train-only imputation/scaling, stratified sub-sampling to $\le 10{,}000$ rows, 70/15/15 splits across seeds `[42..46]`).
 * **Modern Model Extension:** Compares **Cost-Complexity Pruned Decision Trees**, **XGBoost** (GPU `hist`), **PyTorch MLP** (`[256, 128, 64]`, BatchNorm, Dropout, AdamW), and **TabPFN**.
 * **Inductive Bias Stress Tests:**
-  * *Uninformative Features:* Measures accuracy degradation when adding $p \in \{0\%, 25\%, 50\%, 75\%, 100\%\}$ Gaussian noise columns $\mathcal{N}(0, 1)$.
+  * *Uninformative Features:* Measures accuracy degradation when adding $p \in \lbrace 0.0, 0.25, 0.50, 0.75, 1.0 \rbrace$ (0%–100% of $d$) Gaussian noise columns $\mathcal{N}(0, 1)$.
   * *Rotation Invariance:* Evaluates sensitivity to random orthogonal transformations $X' = X_{\text{scaled}} R$, where $R \in \mathbb{R}^{d \times d}$ is sampled from the Haar distribution (`scipy.stats.ortho_group`).
 * **Tabular Control Case Study (Flappy Bird):** Collects 15,000 $(s_t, a_t)$ state-action pairs from a heuristic expert in `FlappyBird-v0` (12-dimensional compact state space), trains imitation policies, and evaluates **offline test accuracy vs. live score** over 50 episodes—including a **Pareto frontier** (model size/node count vs. live score) and live noise/rotation stress tests.
 * **Automated Publication Artifacts:** Exports vector figures (`.pdf`, 300 DPI) and LaTeX `booktabs` tables (`.tex`) directly from logged CSV/JSON metrics.
@@ -41,3 +41,4 @@ proiect_tia_2026/
 └── results/
     ├── tables/               # Auto-generated .csv metrics and .tex tables
     └── figures/              # stress_tests.pdf, flappy_pareto.pdf
+```

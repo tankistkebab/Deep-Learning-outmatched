@@ -1,0 +1,127 @@
+# ==============================================================================
+# Python & Packaging
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Testing, Linting & Type Checking Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ==============================================================================
+# Virtual Environments & Secrets
+# ==============================================================================
+.venv/
+venv/
+env/
+ENV/
+.conda/
+.env
+.env.*
+!.env.example
+
+# ==============================================================================
+# IDEs & Editors
+# ==============================================================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ==============================================================================
+# Operating System Files
+# ==============================================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ==============================================================================
+# Jupyter Notebooks
+# ==============================================================================
+.ipynb_checkpoints/
+
+# ==============================================================================
+# ML Datasets, Caches & Model Checkpoints
+# ==============================================================================
+# OpenML / HuggingFace / TabPFN local caches
+openml_cache/
+.openml/
+tabpfn_cache/
+.tabpfn/
+.huggingface/
+data/
+
+# Serialized models & checkpoints
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+checkpoints/
+weights/
+
+# Large binary data & regenerable BC dataset (regenerate via src/flappy_collect.py)
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.parquet
+results/flappy_dataset.csv
+
+# ==============================================================================
+# Logs, Experiment Tracking & Temp Files
+# ==============================================================================
+logs/
+*.log
+runs/
+wandb/
+mlruns/
+*.tmp
+*.bak
+
+# ==============================================================================
+# LaTeX Build Artifacts (keeps .tex sources and results/figures/*.pdf tracked)
+# ==============================================================================
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb

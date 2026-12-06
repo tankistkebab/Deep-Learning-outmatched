@@ -1,0 +1,26 @@
+# PyTorch CUDA 13.0 wheel index (compatible with NVIDIA RTX 4060 / Driver >= 580)
+--extra-index-url https://download.pytorch.org/whl/cu130
+
+# Core scientific stack
+numpy
+pandas
+scikit-learn
+scipy
+
+# OpenML & tabular models
+openml
+xgboost
+torch==2.14.1+cu130
+tabpfn
+
+# Reinforcement Learning / Flappy Bird case study
+# Note: On Python 3.14 (Windows), pygame lacks prebuilt wheels; install pygame-ce
+# and flappy-bird-gymnasium (--no-deps) if pygame fails to compile from source.
+gymnasium
+pygame-ce
+flappy-bird-gymnasium
+
+# Visualization & progress
+matplotlib
+seaborn
+tqdm

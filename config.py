@@ -93,6 +93,7 @@ MLP_PARAMS: dict[str, Any] = {
 
 TABPFN_PARAMS: dict[str, Any] = {
     "device": "cuda",
+    "model_version": "v2",
     "max_train_samples_fallback": 10_000,
 }
 

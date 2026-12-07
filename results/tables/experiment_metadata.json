@@ -317,5 +317,133 @@
       "min_train_used": 5325,
       "max_train_used": 7000
     }
+  },
+  "flappy_collection": {
+    "observation_space": {
+      "env_id": "FlappyBird-v0",
+      "use_lidar": false,
+      "obs_shape": [
+        12
+      ],
+      "action_space_n": 2,
+      "feature_names": [
+        "pipe0_x",
+        "pipe0_top_y",
+        "pipe0_bottom_y",
+        "pipe1_x",
+        "pipe1_top_y",
+        "pipe1_bottom_y",
+        "pipe2_x",
+        "pipe2_top_y",
+        "pipe2_bottom_y",
+        "player_y",
+        "player_vel_y",
+        "player_rot"
+      ],
+      "normalize_obs": true,
+      "geometry": {
+        "screen_width": 288.0,
+        "screen_height": 512.0,
+        "player_x": 57.0,
+        "player_width": 34.0,
+        "player_height": 24.0,
+        "pipe_width": 52.0,
+        "ground_y": 404.48
+      },
+      "sample_initial_obs": {
+        "pipe0_x": 1.0,
+        "pipe0_top_y": 0.19531,
+        "pipe0_bottom_y": 0.39062,
+        "pipe1_x": 1.0,
+        "pipe1_top_y": 0.0,
+        "pipe1_bottom_y": 1.0,
+        "pipe2_x": 1.0,
+        "pipe2_top_y": 0.0,
+        "pipe2_bottom_y": 1.0,
+        "player_y": 0.47656,
+        "player_vel_y": -0.9,
+        "player_rot": 0.5
+      },
+      "initial_info": {
+        "score": 0
+      }
+    },
+    "expert_verification": {
+      "n_episodes": 10,
+      "score_limit": 150,
+      "min_required_pipes": 100,
+      "scores": [
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150
+      ],
+      "mean_score": 150.0,
+      "std_score": 0.0,
+      "min_score": 150,
+      "max_score": 150,
+      "all_above_threshold": true,
+      "mean_steps": 5671.0
+    },
+    "dataset": {
+      "output_path": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\flappy_dataset.csv",
+      "n_samples": 15000,
+      "n_features": 12,
+      "feature_names": [
+        "pipe0_x",
+        "pipe0_top_y",
+        "pipe0_bottom_y",
+        "pipe1_x",
+        "pipe1_top_y",
+        "pipe1_bottom_y",
+        "pipe2_x",
+        "pipe2_top_y",
+        "pipe2_bottom_y",
+        "player_y",
+        "player_vel_y",
+        "player_rot"
+      ],
+      "exploration_noise_rate": 0.05,
+      "exploration_mode": "recoverable_off_policy_dart",
+      "episode_score_cap": 30,
+      "n_perturbed_env_steps": 214,
+      "n_episodes_collected": 14,
+      "mean_collection_episode_score": 27.79,
+      "mean_collection_episode_steps": 1071.4,
+      "class_distribution": {
+        "no_flap_0_count": 14188,
+        "flap_1_count": 812,
+        "no_flap_0_pct": 94.59,
+        "flap_1_pct": 5.41
+      },
+      "collection_time_sec": 2.9199
+    }
+  },
+  "flappy_benchmark": {
+    "seed": 42,
+    "n_eval_episodes": 50,
+    "eval_episode_seed_range": [
+      2000,
+      2049
+    ],
+    "max_steps_per_episode": 10000,
+    "stress_noise_cols": 10,
+    "split_sizes": {
+      "train": 10500,
+      "val": 2250,
+      "test": 2250
+    },
+    "last_run_elapsed_sec": 155.8632,
+    "output_files": {
+      "pareto": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\tables\\flappy_pareto.csv",
+      "stress_tests": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\tables\\flappy_stress_tests.csv",
+      "episodes_raw": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\tables\\flappy_episodes_raw.csv"
+    }
   }
 }

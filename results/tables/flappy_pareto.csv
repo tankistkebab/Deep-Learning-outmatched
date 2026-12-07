@@ -1,0 +1,10 @@
+model,model_family,is_val_optimal,complexity,complexity_unit,tree_depth_or_layers,ccp_alpha,fit_time_sec,test_accuracy,test_macro_f1,test_balanced_accuracy,test_roc_auc,n_episodes,live_score_mean,live_score_std,live_score_median,live_score_min,live_score_max,live_steps_mean,live_eval_time_sec
+DT_Pruned_L1_11n,DecisionTree_Pruned,False,11,nodes,4,0.00202317,0.0188,0.961778,0.772833,0.724809,0.84172,50,0.78,1.217,0.0,0,5,80.4,0.0806
+DT_Pruned_L2_25n,DecisionTree_Pruned,False,25,nodes,6,0.0009762,0.0192,0.966667,0.808342,0.762164,0.842188,50,0.7,1.055,0.0,0,3,77.0,0.051
+DT_Pruned_L3_57n,DecisionTree_Pruned,False,57,nodes,8,0.00062278,0.0259,0.973333,0.863661,0.84682,0.94851,50,2.28,2.148,2.0,0,8,126.8,0.0739
+DT_Pruned_L4_141n,DecisionTree_Pruned,False,141,nodes,12,0.00028571,0.0574,0.984444,0.922671,0.914508,0.955057,50,16.24,14.905,8.5,1,57,654.8,0.3416
+DT_Pruned_L5_251n_ValOpt,DecisionTree_Pruned,True,251,nodes,14,0.0001221,3.2199,0.986222,0.932573,0.930902,0.919123,50,22.16,20.612,17.0,1,97,882.3,0.4604
+DT_Pruned_L6_311n,DecisionTree_Pruned,False,311,nodes,18,8.466e-05,0.0425,0.986667,0.935498,0.938864,0.919941,50,37.88,35.519,27.0,1,141,1474.7,0.753
+DT_Unpruned,DecisionTree_Unpruned,False,383,nodes,18,0.0,0.0509,0.987556,0.940256,0.94706,0.94706,50,33.54,27.897,20.5,0,103,1310.1,0.6496
+XGBoost,XGBoost,False,19401,nodes,6,0.0,3.9223,0.992889,0.963937,0.946016,0.998186,50,97.32,83.413,76.0,2,264,3713.9,30.7046
+MLP,MLP,False,45441,params,3,0.0,22.5225,0.987111,0.939274,0.954552,0.996965,50,218.34,80.22,264.0,7,264,8273.3,66.9115

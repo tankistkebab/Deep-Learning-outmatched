@@ -28,11 +28,11 @@ from typing import Any
 import matplotlib
 
 matplotlib.use("Agg")
-from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
-from matplotlib.ticker import LogLocator
 import numpy as np
 import pandas as pd
+from matplotlib.patches import Patch
+from matplotlib.ticker import LogLocator
 
 import config
 from src.utils import ensure_dir, setup_logger
@@ -873,7 +873,7 @@ def generate_hyperparams_latex_table(
 
     models_cfg = meta["config"]["models"]
     timings = meta["openml_benchmark"]["timings_by_model"]
-    gpu_name = str(meta["hardware"]["gpu_name"]).replace("_", "\\_")
+    gpu_name = str(meta["hardware"].get("gpu_name") or "CPU").replace("_", "\\_")
 
     dt_cfg = models_cfg["decision_tree"]
     xgb_cfg = models_cfg["xgboost"]

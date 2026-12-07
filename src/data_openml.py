@@ -202,7 +202,9 @@ def load_openml_dataset(
         )
     class_mapping = {
         str(orig): int(code)
-        for orig, code in zip(label_encoder.classes_, range(len(label_encoder.classes_)))
+        for orig, code in zip(
+            label_encoder.classes_, range(len(label_encoder.classes_)), strict=True
+        )
     }
 
     n_rows_cleaned, n_features_cleaned = int(X_all.shape[0]), int(X_all.shape[1])

@@ -10,22 +10,28 @@ Implements a common `fit(X_train, y_train, X_val, y_val)` / `predict(X_test)` /
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 import copy
 import os
+from abc import ABC, abstractmethod
 from typing import Any
 
 import numpy as np
+import torch
+import xgboost as xgb
 from sklearn.metrics import accuracy_score
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
-import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
-import xgboost as xgb
 
 import config
-from src.utils import clear_cuda_cache, get_device, set_all_seeds, setup_logger, track_duration
+from src.utils import (
+    clear_cuda_cache,
+    get_device,
+    set_all_seeds,
+    setup_logger,
+    track_duration,
+)
 
 logger = setup_logger(__name__)
 

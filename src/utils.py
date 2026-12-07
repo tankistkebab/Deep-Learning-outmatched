@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import gc
 import json
 import logging
 import os
-from pathlib import Path
 import platform
 import random
 import time
-from typing import Any, Iterator
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -24,6 +25,15 @@ def ensure_dir(path: Path) -> Path:
     """Create directory (and parents) if it does not exist and return it."""
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def to_relative_posix(path: Path) -> str:
+    """Serialize a Path relative to PROJECT_ROOT using POSIX slashes (portable metadata)."""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(config.PROJECT_ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def setup_logger(name: str = "tia_project", level: int = logging.INFO) -> logging.Logger:

@@ -22,20 +22,26 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import flappy_bird_gymnasium  # noqa: F401  # Registers FlappyBird-v0 with Gymnasium
 import gymnasium as gym
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, roc_auc_score
+import xgboost as xgb
+from sklearn.metrics import (
+    accuracy_score,
+    balanced_accuracy_score,
+    f1_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from torch import nn
 from tqdm import tqdm
-import xgboost as xgb
 
 import config
 from src.flappy_collect import FLAPPY_FEATURE_NAMES, heuristic_expert_action
@@ -52,6 +58,7 @@ from src.utils import (
     save_dataframe_csv,
     set_all_seeds,
     setup_logger,
+    to_relative_posix,
     track_duration,
     update_experiment_metadata,
 )
@@ -996,9 +1003,9 @@ def run_flappy_benchmark(
                 },
                 "last_run_elapsed_sec": total_timer["elapsed_sec"],
                 "output_files": {
-                    "pareto": str(pareto_csv),
-                    "stress_tests": str(stress_csv),
-                    "episodes_raw": str(episodes_csv),
+                    "pareto": to_relative_posix(pareto_csv),
+                    "stress_tests": to_relative_posix(stress_csv),
+                    "episodes_raw": to_relative_posix(episodes_csv),
                 },
             },
         )
@@ -1080,8 +1087,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dataset",
         type=Path,
-        default=config.FLAPPY_DATASET_PATH,
-        help="Path to collected Flappy Bird BC CSV dataset.",
+        default=None,
+        help=(
+            "Path to collected Flappy Bird BC CSV dataset "
+            "(defaults to results/flappy_dataset.csv, or results/flappy_dataset_smoke.csv in --smoke mode)."
+        ),
     )
     parser.add_argument(
         "--overwrite",
@@ -1091,13 +1101,28 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _resolve_dataset_path(dataset_arg: Path | None, smoke: bool) -> Path:
+    """Resolve BC dataset path, allowing --smoke to pick up flappy_dataset_smoke.csv automatically."""
+    if dataset_arg is not None:
+        return dataset_arg
+    if smoke:
+        smoke_dataset = config.RESULTS_DIR / "flappy_dataset_smoke.csv"
+        if smoke_dataset.exists():
+            return smoke_dataset
+        if config.FLAPPY_DATASET_PATH.exists():
+            return config.FLAPPY_DATASET_PATH
+        return smoke_dataset
+    return config.FLAPPY_DATASET_PATH
+
+
 def main() -> None:
     args = parse_args()
+    dataset_path = _resolve_dataset_path(args.dataset, smoke=args.smoke)
     run_flappy_benchmark(
         smoke=args.smoke,
         episodes_override=args.episodes,
         seed=args.seed,
-        dataset_path=args.dataset,
+        dataset_path=dataset_path,
         overwrite=args.overwrite,
     )
 

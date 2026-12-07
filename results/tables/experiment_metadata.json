@@ -392,7 +392,7 @@
       "mean_steps": 5671.0
     },
     "dataset": {
-      "output_path": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\flappy_dataset.csv",
+      "output_path": "results/flappy_dataset.csv",
       "n_samples": 15000,
       "n_features": 12,
       "feature_names": [
@@ -441,9 +441,9 @@
     },
     "last_run_elapsed_sec": 155.8632,
     "output_files": {
-      "pareto": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\tables\\flappy_pareto.csv",
-      "stress_tests": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\tables\\flappy_stress_tests.csv",
-      "episodes_raw": "D:\\Info\\JetBrains\\Proiecte\\Proiecte Python\\Deep-Learning-outmatched\\results\\tables\\flappy_episodes_raw.csv"
+      "pareto": "results/tables/flappy_pareto.csv",
+      "stress_tests": "results/tables/flappy_stress_tests.csv",
+      "episodes_raw": "results/tables/flappy_episodes_raw.csv"
     }
   }
 }

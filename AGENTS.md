@@ -25,8 +25,10 @@ Acest repository implementează un proiect de reproducere și extindere a artico
 
 ## 4. Structura Proiectului
 ```text
-proiect_tia_2026/
+Deep-Learning-outmatched/
 ├── AGENTS.md                  # Acest fișier de instrucțiuni
+├── LICENSE                    # Licență MIT
+├── README.md                  # Documentație, metodologie și rezultate finale
 ├── .gitignore                 # Exclude .venv/, __pycache__/, .idea/, openml_cache/, *.pt, *.pkl
 ├── requirements.txt           # Dependințe Python (cu suport CUDA)
 ├── config.py                  # Seed-uri, căi, hiperparametri ficși, setări OpenML & Flappy Bird
@@ -39,23 +41,23 @@ proiect_tia_2026/
 │   ├── run_openml.py          # Benchmark OpenML + teste de stres + statistici pentru comparație cu Grinsztajn
 │   ├── flappy_collect.py      # Verificare spațiu observații + agent expert (>100 țevi) + colectare 15k cadre
 │   ├── run_flappy.py          # Antrenare, curbă pruning DT, evaluare offline vs. live + teste de stres
-│   └── visualize.py           # Generare grafice vectoriale (.pdf, 300 dpi) și tabele LaTeX (booktabs)
+│   └── visualize.py           # Generare grafice vectoriale (.pdf/.png, 300 dpi) și tabele LaTeX (booktabs)
 └── results/
     ├── tables/                # .csv, .json și .tex generate automat
-    └── figures/               # stress_tests.pdf, flappy_pareto.pdf
+    └── figures/               # stress_tests.{pdf,png}, flappy_pareto.{pdf,png}
 ```
 
 ## 5. Etapele de Implementare (Checklist Secvențial)
 Implementează proiectul **strict pe etape**. După fiecare etapă, rulează verificarea aferentă înainte de a trece la următoarea și pregătește codul pentru un commit Git curat.
 
 ### Etapa 1: Mediu de lucru, Git și Configurație
-- [ ] Creează `.gitignore`, `requirements.txt`, `config.py` și `src/utils.py`.
-- [ ] Include în `requirements.txt`: `numpy`, `pandas`, `scikit-learn`, `scipy`, `openml`, `xgboost`, `torch`, `tabpfn`, `gymnasium`, `flappy-bird-gymnasium`, `matplotlib`, `seaborn`, `tqdm`.
-- [ ] Centralizează în `config.py`: `SEEDS = [42, 43, 44, 45, 46]`, căile de output, hiperparametrii ficși pentru toate cele 4 modele și lista seturilor OpenML.
-- [ ] **Verificare:** Rulează un scurt check în terminal care confirmă `torch.cuda.is_available() == True` (RTX 4060 detectat) și `xgboost` cu `device="cuda"`.
+- [x] Creează `.gitignore`, `requirements.txt`, `config.py` și `src/utils.py`.
+- [x] Include în `requirements.txt`: `numpy`, `pandas`, `scikit-learn`, `scipy`, `openml`, `xgboost`, `torch`, `tabpfn`, `gymnasium`, `flappy-bird-gymnasium`, `matplotlib`, `seaborn`, `tqdm`.
+- [x] Centralizează în `config.py`: `SEEDS = [42, 43, 44, 45, 46]`, căile de output, hiperparametrii ficși pentru toate cele 4 modele și lista seturilor OpenML.
+- [x] **Verificare:** Rulează un scurt check în terminal care confirmă `torch.cuda.is_available() == True` (RTX 4060 detectat) și `xgboost` cu `device="cuda"`.
 
 ### Etapa 2: Datele OpenML și Interfața Modelelor (`data_openml.py`, `models.py`)
-- [ ] **Date (`src/data_openml.py`):**
+- [x] **Date (`src/data_openml.py`):**
   - Încarcă cele 5 seturi de clasificare binară numerică din benchmark-ul Grinsztajn et al. (OpenML suite `337` — *Numerical Classification*): `electricity`, `california`, `credit`, `bank-marketing`, `eye_movements`.
   - Loghează explicit `openml_data_id`, dimensiunea inițială și dimensiunea după curățare în metadata.
   - Elimină coloanele non-numerice; tratează `NaN` prin imputare cu mediana calculată exclusiv pe `X_train` (sau elimină rânduri dacă proporția e neglijabilă, documentat clar).
@@ -63,44 +65,44 @@ Implementează proiectul **strict pe etape**. După fiecare etapă, rulează ver
   - Dacă numărul de instanțe $> 10{,}000$, aplică sub-sampling stratificat la exact $10{,}000$ de instanțe per seed.
   - Împarte stratificat: $70\%$ train / $15\%$ val / $15\%$ test.
   - `StandardScaler` se antrenează (`fit`) exclusiv pe `X_train` și se aplică doar unde este necesar (MLP, respectiv înainte de rotație).
-- [ ] **Modele (`src/models.py`):** Interfață comună (`fit(X_train, y_train, X_val, y_val)`, `predict(X_test)`, `predict_proba(X_test)`):
+- [x] **Modele (`src/models.py`):** Interfață comună (`fit(X_train, y_train, X_val, y_val)`, `predict(X_test)`, `predict_proba(X_test)`):
   - **Decision Tree (Pruned):** `DecisionTreeClassifier`, calculează `cost_complexity_pruning_path` pe train și alege `ccp_alpha` optim pe validare. Expune `node_count`.
   - **XGBoost:** `XGBClassifier(tree_method="hist", device="cuda", early_stopping_rounds=20)` cu evaluare pe `X_val`.
   - **MLP (PyTorch pe CUDA):** 3 straturi ascunse `[256, 128, 64]`, `ReLU`, `BatchNorm1d`, `Dropout(0.1)`, `AdamW(lr=1e-3, weight_decay=1e-4)`, `BCEWithLogitsLoss`, `batch_size=128`, max 100 epoci cu *early stopping* pe `X_val`.
   - **TabPFN:** `TabPFNClassifier(device="cuda")`. Detectează dinamic limita maximă de instanțe suportată de versiunea instalată; dacă `len(X_train)` o depășește, aplică sub-sampling stratificat pe `X_train` și loghează explicit numărul real de instanțe folosite.
-- [ ] **Verificare:** Rulează un test unitar rapid pe 1 dataset și 1 seed pentru toate cele 4 modele.
+- [x] **Verificare:** Rulează un test unitar rapid pe 1 dataset și 1 seed pentru toate cele 4 modele.
 
 ### Etapa 3: Benchmark OpenML și Teste de Stres (`stress_tests.py`, `run_openml.py`)
-- [ ] **Teste de stres (`src/stress_tests.py`):**
+- [x] **Teste de stres (`src/stress_tests.py`):**
   - **Testul 1 (Caracteristici neinformative):** Pentru $p \in \{0.0, 0.25, 0.5, 0.75, 1.0\}$, adaugă $\lceil p \cdot d \rceil$ coloane cu zgomot Gaussian $\mathcal{N}(0, 1)$ (unde $d$ este numărul inițial de caracteristici).
   - **Testul 2 (Invarianța la rotație):** Generează matricea ortogonală $R \in \mathbb{R}^{d \times d}$ cu `scipy.stats.ortho_group.rvs(dim=d, random_state=seed)` și aplică $X' = X_{\text{scaled}} \cdot R$ pe train, val și test folosind aceeași matrice $R$ și același scaler antrenat pe train.
-- [ ] **Benchmark (`src/run_openml.py`):**
+- [x] **Benchmark (`src/run_openml.py`):**
   - Rulează Baseline (Accuracy și ROC-AUC), Testul 1 și Testul 2 pe toate cele 5 dataset-uri și 5 seed-uri.
   - Calculează și salvează media $\pm$ deviația standard, degradarea relativă a acurateței la zgomot/rotație și clasamentul modelelor (pentru comparația directă cu concluziile din Grinsztajn et al., 2022).
-- [ ] **Verificare:** Rulează întâi `python -m src.run_openml --smoke`, apoi rularea completă și verifică rezumatul în consolă.
+- [x] **Verificare:** Rulează întâi `python -m src.run_openml --smoke`, apoi rularea completă și verifică rezumatul în consolă.
 
 ### Etapa 4: Studiul de Caz Flappy Bird (`flappy_collect.py`, `run_flappy.py`)
-- [ ] **Colectare (`src/flappy_collect.py`):**
+- [x] **Colectare (`src/flappy_collect.py`):**
   - Folosește `gymnasium.make("FlappyBird-v0", use_lidar=False)`.
   - **Pas obligatoriu de verificare:** Inspectează programatic forma și semnificația celor 12 caracteristici ale observației înainte de a scrie regula euristică (nu ghici indicii).
   - Implementează un agent expert euristic care trece constant de $> 100$ țevi pe 10 episoade de test.
   - Colectează $15{,}000$ de perechi $(s_t, a_t)$ (cu o mică rată controlată de zgomot/explorare pentru acoperirea stărilor de recuperare) și salvează în `results/flappy_dataset.csv`. Loghează distribuția claselor (flap vs. no-flap).
-- [ ] **Antrenare, Pruning și Evaluare (`src/run_flappy.py`):**
+- [x] **Antrenare, Pruning și Evaluare (`src/run_flappy.py`):**
   - Split $70/15/15$. Antrenează DT (Unpruned), DT (Pruned pentru 5–6 niveluri de complexitate/`ccp_alpha` pentru curba Pareto), XGBoost și MLP.
   - **Evaluare offline:** Raportează atât Accuracy, cât și Macro-F1 / Balanced Accuracy (dat fiind dezechilibrul de clase).
   - **Evaluare live:** Rulează fiecare model timp de 50 de episoade cu seed-uri fixe; raportează scorul mediu (țevi trecute) $\pm$ deviația standard și numărul de noduri/parametri.
   - **Teste de stres live:** Aplică Testul de zgomot (+10 coloane $\mathcal{N}(0, 1)$) și Testul de rotație ortogonală. **Atenție:** În bucla live de inferență, aplică exact același scaler/zgomot/matrice $R$ ca la antrenare asupra fiecărei observații $s_t$.
-- [ ] **Verificare:** Rulează `python -m src.run_flappy --smoke` (ex. 5 episoade), apoi rularea completă de 50 de episoade.
+- [x] **Verificare:** Rulează `python -m src.run_flappy --smoke` (ex. 5 episoade), apoi rularea completă de 50 de episoade.
 
 ### Etapa 5: Vizualizare și Export LaTeX (`visualize.py`)
-- [ ] Generează grafice vectoriale cu stil academic curat (fonturi lizibile la 10pt, `dpi=300`):
+- [x] Generează grafice vectoriale cu stil academic curat (fonturi lizibile la 10pt, `dpi=300`):
   - `results/figures/stress_tests.pdf`: 2 subplot-uri alăturate — stânga: degradarea acurateței medii în funcție de procentul de caracteristici de zgomot; dreapta: bar chart comparativ Original vs. Rotat.
   - `results/figures/flappy_pareto.pdf`: Număr de noduri/parametri (axă logaritmică) vs. Scor live în Flappy Bird pentru DT (pruned), XGBoost și MLP.
-- [ ] Generează automat tabele LaTeX cu `booktabs` (`media ± std`):
+- [x] Generează automat tabele LaTeX cu `booktabs` (`media ± std`):
   - `results/tables/table_openml.tex`
   - `results/tables/table_flappy.tex`
   - `results/tables/table_hyperparams.tex` (opțional pentru Appendix, din metadata salvată).
-- [ ] **Verificare:** Confirmă existența tuturor fișierelor `.pdf` și `.tex` și lipsa valorilor `NaN` în tabele.
+- [x] **Verificare:** Confirmă existența tuturor fișierelor `.pdf` și `.tex` și lipsa valorilor `NaN` în tabele.
 
 ### Etapa 6: Pregătirea pentru Extended Abstract (LaTeX, max. 2 pagini)
 - [ ] Nu face parte din execuția automată de cod, dar toate livrabilele din Etapa 5 trebuie să fie pregătite pentru includerea directă într-un document LaTeX de max. 2 pagini (font 10pt), cu detalii secundare (hiperparametri, tabele extinse) pregătite pentru un eventual Appendix.

@@ -92,13 +92,15 @@ data/
 checkpoints/
 weights/
 
-# Large binary data & regenerable BC dataset (regenerate via src/flappy_collect.py)
+# Large binary data & regenerable BC / smoke-test datasets (regenerate via src/ scripts)
 *.npy
 *.npz
 *.h5
 *.hdf5
 *.parquet
 results/flappy_dataset.csv
+results/flappy_dataset_smoke.csv
+results/tables/*_smoke_*.csv
 
 # ==============================================================================
 # Logs, Experiment Tracking & Temp Files

@@ -23,11 +23,11 @@ from pathlib import Path
 from typing import Any
 
 import flappy_bird_gymnasium  # noqa: F401  # Registers FlappyBird-v0 with Gymnasium
-from flappy_bird_gymnasium.envs import constants as fb_const
-from flappy_bird_gymnasium.envs.flappy_bird_env import FlappyBirdEnv
 import gymnasium as gym
 import numpy as np
 import pandas as pd
+from flappy_bird_gymnasium.envs import constants as fb_const
+from flappy_bird_gymnasium.envs.flappy_bird_env import FlappyBirdEnv
 
 import config
 from src.utils import (
@@ -35,6 +35,7 @@ from src.utils import (
     save_dataframe_csv,
     set_all_seeds,
     setup_logger,
+    to_relative_posix,
     track_duration,
     update_experiment_metadata,
 )
@@ -120,7 +121,7 @@ def inspect_flappy_observation_space(seed: int = 42) -> dict[str, Any]:
             },
             "sample_initial_obs": {
                 name: round(float(val), 5)
-                for name, val in zip(FLAPPY_FEATURE_NAMES, obs_arr)
+                for name, val in zip(FLAPPY_FEATURE_NAMES, obs_arr, strict=True)
             },
             "initial_info": info,
         }
@@ -134,7 +135,7 @@ def inspect_flappy_observation_space(seed: int = 42) -> dict[str, Any]:
             player_x_runtime,
             ground_y_runtime,
         )
-        for idx, (name, val) in enumerate(zip(FLAPPY_FEATURE_NAMES, obs_arr)):
+        for idx, (name, val) in enumerate(zip(FLAPPY_FEATURE_NAMES, obs_arr, strict=True)):
             logger.info("  obs[%2d] %-16s = %.5f", idx, name, float(val))
         return summary
     finally:
@@ -393,7 +394,7 @@ def collect_flappy_dataset(
     flap_rate = n_flap / max(n_total, 1)
 
     stats: dict[str, Any] = {
-        "output_path": str(output_path),
+        "output_path": to_relative_posix(output_path),
         "n_samples": n_total,
         "n_features": len(FLAPPY_FEATURE_NAMES),
         "feature_names": FLAPPY_FEATURE_NAMES,

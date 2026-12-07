@@ -10,6 +10,7 @@ scipy
 # OpenML & tabular models
 openml
 xgboost
+# Exact PyTorch CUDA wheel used in benchmark runs; adjust CUDA tag (or remove +cu130 for CPU) as needed
 torch==2.14.1+cu130
 tabpfn
 

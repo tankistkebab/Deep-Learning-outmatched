@@ -1,0 +1,321 @@
+{
+  "config": {
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "splits": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15
+    },
+    "openml": {
+      "suite_id": 337,
+      "datasets": [
+        "electricity",
+        "california",
+        "credit",
+        "bank-marketing",
+        "eye_movements"
+      ],
+      "max_samples": 10000,
+      "noise_fractions": [
+        0.0,
+        0.25,
+        0.5,
+        0.75,
+        1.0
+      ]
+    },
+    "hyperparameter_protocol": "Fixed well-regularized hyperparameters combined with validation early stopping (and validation-selected ccp_alpha for Decision Tree), chosen for reproducibility under an 8GB VRAM (RTX 4060 Laptop) compute budget instead of extensive random search.",
+    "models": {
+      "decision_tree": {
+        "criterion": "gini",
+        "max_depth": null,
+        "min_samples_split": 2,
+        "min_samples_leaf": 1,
+        "pruning_metric": "validation_accuracy"
+      },
+      "xgboost": {
+        "n_estimators": 1000,
+        "learning_rate": 0.05,
+        "max_depth": 6,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "tree_method": "hist",
+        "device": "cuda",
+        "eval_metric": "logloss",
+        "early_stopping_rounds": 20
+      },
+      "mlp": {
+        "hidden_dims": [
+          256,
+          128,
+          64
+        ],
+        "activation": "ReLU",
+        "use_batch_norm": true,
+        "dropout": 0.1,
+        "optimizer": "AdamW",
+        "lr": 0.001,
+        "weight_decay": 0.0001,
+        "loss": "BCEWithLogitsLoss",
+        "batch_size": 128,
+        "max_epochs": 100,
+        "early_stopping_patience": 15,
+        "device": "cuda"
+      },
+      "tabpfn": {
+        "device": "cuda",
+        "model_version": "v2",
+        "max_train_samples_fallback": 10000
+      }
+    },
+    "flappy_bird": {
+      "env_id": "FlappyBird-v0",
+      "use_lidar": false,
+      "target_samples": 15000,
+      "expert_test_episodes": 10,
+      "expert_min_pipes": 100,
+      "exploration_noise_rate": 0.05,
+      "eval_episodes": 50,
+      "max_steps_per_episode": 10000,
+      "stress_noise_cols": 10,
+      "pruning_curve_levels": 6
+    }
+  },
+  "hardware": {
+    "python_version": "3.14.7",
+    "os": "Windows-11-10.0.26300-SP0",
+    "torch_version": "2.14.1+cu130",
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_vram_mb": 8187.5
+  },
+  "openml_datasets": {
+    "electricity": {
+      "dataset_name": "electricity",
+      "openml_data_id": 44120,
+      "suite_id": 337,
+      "n_rows_initial": 38474,
+      "n_features_initial": 7,
+      "dropped_target_na_rows": 0,
+      "dropped_non_numeric_cols": [],
+      "dropped_all_nan_cols": [],
+      "n_missing_feature_cells_before_imputation": 0,
+      "imputation_strategy": "median_fit_on_X_train_only",
+      "scaling_strategy": "StandardScaler_fit_on_X_train_only",
+      "n_rows_cleaned": 38474,
+      "n_features_cleaned": 7,
+      "subsampled_to_cap": true,
+      "n_rows_used": 10000,
+      "split_sizes": {
+        "train": 7000,
+        "val": 1500,
+        "test": 1500
+      },
+      "positive_class_rate": {
+        "overall": 0.5,
+        "train": 0.5,
+        "val": 0.5,
+        "test": 0.5
+      },
+      "class_mapping": {
+        "DOWN": 0,
+        "UP": 1
+      }
+    },
+    "california": {
+      "dataset_name": "california",
+      "openml_data_id": 45028,
+      "suite_id": 337,
+      "n_rows_initial": 20634,
+      "n_features_initial": 8,
+      "dropped_target_na_rows": 0,
+      "dropped_non_numeric_cols": [],
+      "dropped_all_nan_cols": [],
+      "n_missing_feature_cells_before_imputation": 0,
+      "imputation_strategy": "median_fit_on_X_train_only",
+      "scaling_strategy": "StandardScaler_fit_on_X_train_only",
+      "n_rows_cleaned": 20634,
+      "n_features_cleaned": 8,
+      "subsampled_to_cap": true,
+      "n_rows_used": 10000,
+      "split_sizes": {
+        "train": 7000,
+        "val": 1500,
+        "test": 1500
+      },
+      "positive_class_rate": {
+        "overall": 0.5,
+        "train": 0.5,
+        "val": 0.5,
+        "test": 0.5
+      },
+      "class_mapping": {
+        "0": 0,
+        "1": 1
+      }
+    },
+    "credit": {
+      "dataset_name": "credit",
+      "openml_data_id": 44089,
+      "suite_id": 337,
+      "n_rows_initial": 16714,
+      "n_features_initial": 10,
+      "dropped_target_na_rows": 0,
+      "dropped_non_numeric_cols": [],
+      "dropped_all_nan_cols": [],
+      "n_missing_feature_cells_before_imputation": 0,
+      "imputation_strategy": "median_fit_on_X_train_only",
+      "scaling_strategy": "StandardScaler_fit_on_X_train_only",
+      "n_rows_cleaned": 16714,
+      "n_features_cleaned": 10,
+      "subsampled_to_cap": true,
+      "n_rows_used": 10000,
+      "split_sizes": {
+        "train": 7000,
+        "val": 1500,
+        "test": 1500
+      },
+      "positive_class_rate": {
+        "overall": 0.5,
+        "train": 0.5,
+        "val": 0.5,
+        "test": 0.5
+      },
+      "class_mapping": {
+        "0": 0,
+        "1": 1
+      }
+    },
+    "bank-marketing": {
+      "dataset_name": "bank-marketing",
+      "openml_data_id": 44126,
+      "suite_id": 337,
+      "n_rows_initial": 10578,
+      "n_features_initial": 7,
+      "dropped_target_na_rows": 0,
+      "dropped_non_numeric_cols": [],
+      "dropped_all_nan_cols": [],
+      "n_missing_feature_cells_before_imputation": 0,
+      "imputation_strategy": "median_fit_on_X_train_only",
+      "scaling_strategy": "StandardScaler_fit_on_X_train_only",
+      "n_rows_cleaned": 10578,
+      "n_features_cleaned": 7,
+      "subsampled_to_cap": true,
+      "n_rows_used": 10000,
+      "split_sizes": {
+        "train": 7000,
+        "val": 1500,
+        "test": 1500
+      },
+      "positive_class_rate": {
+        "overall": 0.5,
+        "train": 0.5,
+        "val": 0.5,
+        "test": 0.5
+      },
+      "class_mapping": {
+        "1": 0,
+        "2": 1
+      }
+    },
+    "eye_movements": {
+      "dataset_name": "eye_movements",
+      "openml_data_id": 44130,
+      "suite_id": 337,
+      "n_rows_initial": 7608,
+      "n_features_initial": 20,
+      "dropped_target_na_rows": 0,
+      "dropped_non_numeric_cols": [],
+      "dropped_all_nan_cols": [],
+      "n_missing_feature_cells_before_imputation": 0,
+      "imputation_strategy": "median_fit_on_X_train_only",
+      "scaling_strategy": "StandardScaler_fit_on_X_train_only",
+      "n_rows_cleaned": 7608,
+      "n_features_cleaned": 20,
+      "subsampled_to_cap": false,
+      "n_rows_used": 7608,
+      "split_sizes": {
+        "train": 5325,
+        "val": 1141,
+        "test": 1142
+      },
+      "positive_class_rate": {
+        "overall": 0.5,
+        "train": 0.5001,
+        "val": 0.4996,
+        "test": 0.5
+      },
+      "class_mapping": {
+        "0": 0,
+        "1": 1
+      }
+    }
+  },
+  "openml_benchmark": {
+    "datasets_completed": [
+      "bank-marketing",
+      "california",
+      "credit",
+      "electricity",
+      "eye_movements"
+    ],
+    "seeds_completed": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "noise_fractions": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "total_model_runs": 600,
+    "last_invocation_elapsed_sec": 170.3468,
+    "timings_by_model": {
+      "DecisionTree": {
+        "total_runs": 150,
+        "mean_fit_time_sec": 3.212,
+        "total_fit_time_sec": 481.8053,
+        "mean_predict_time_sec": 0.0004,
+        "total_predict_time_sec": 0.0531
+      },
+      "MLP": {
+        "total_runs": 150,
+        "mean_fit_time_sec": 4.966,
+        "total_fit_time_sec": 744.8984,
+        "mean_predict_time_sec": 0.0054,
+        "total_predict_time_sec": 0.8166
+      },
+      "TabPFN": {
+        "total_runs": 150,
+        "mean_fit_time_sec": 0.3924,
+        "total_fit_time_sec": 58.8544,
+        "mean_predict_time_sec": 13.157,
+        "total_predict_time_sec": 1973.5516
+      },
+      "XGBoost": {
+        "total_runs": 150,
+        "mean_fit_time_sec": 1.2254,
+        "total_fit_time_sec": 183.8052,
+        "mean_predict_time_sec": 0.0148,
+        "total_predict_time_sec": 2.2224
+      }
+    },
+    "tabpfn_sampling_summary": {
+      "any_subsampled": false,
+      "min_train_used": 5325,
+      "max_train_used": 7000
+    }
+  }
+}

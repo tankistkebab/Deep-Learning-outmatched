@@ -37,7 +37,7 @@ from sklearn.metrics import (
     f1_score,
     roc_auc_score,
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from torch import nn
@@ -75,8 +75,15 @@ EVAL_EPISODE_BASE_SEED: int = 2000
 def load_and_split_flappy_data(
     dataset_path: Path,
     seed: int = 42,
+    split_mode: str = "episode",
 ) -> dict[str, Any]:
-    """Load Flappy Bird BC CSV and create leak-free stratified 70/15/15 splits."""
+    """Load Flappy Bird BC CSV and create 70/15/15 splits with train-only StandardScaler.
+
+    When `split_mode="episode"` (default for future leak-free reruns) and `episode_id`
+    contains >= 5 distinct episodes, splits by episode via GroupShuffleSplit so adjacent
+    temporal frames never leak across train/val/test. Pass `split_mode="frame"` to
+    reproduce the original stratified frame-level split.
+    """
     if not dataset_path.exists():
         raise FileNotFoundError(
             f"Flappy dataset not found at {dataset_path}. Run `python -m src.flappy_collect` first."
@@ -94,21 +101,45 @@ def load_and_split_flappy_data(
     y = df["action"].to_numpy(dtype=np.int64)
 
     val_test_ratio = config.VAL_RATIO + config.TEST_RATIO
-    X_train, X_temp, y_train, y_temp = train_test_split(
-        X,
-        y,
-        test_size=val_test_ratio,
-        stratify=y,
-        random_state=seed,
-    )
     rel_test_ratio = config.TEST_RATIO / val_test_ratio
-    X_val, X_test, y_val, y_test = train_test_split(
-        X_temp,
-        y_temp,
-        test_size=rel_test_ratio,
-        stratify=y_temp,
-        random_state=seed,
+
+    use_episode_split = (
+        split_mode == "episode"
+        and "episode_id" in df.columns
+        and int(df["episode_id"].nunique()) >= 5
     )
+    if use_episode_split:
+        groups = df["episode_id"].to_numpy(dtype=np.int64)
+        gss1 = GroupShuffleSplit(n_splits=1, test_size=val_test_ratio, random_state=seed)
+        train_idx, temp_idx = next(gss1.split(X, y, groups=groups))
+        X_train, y_train = X[train_idx], y[train_idx]
+        X_temp, y_temp, groups_temp = X[temp_idx], y[temp_idx], groups[temp_idx]
+        gss2 = GroupShuffleSplit(n_splits=1, test_size=rel_test_ratio, random_state=seed)
+        val_rel, test_rel = next(gss2.split(X_temp, y_temp, groups=groups_temp))
+        X_val, y_val = X_temp[val_rel], y_temp[val_rel]
+        X_test, y_test = X_temp[test_rel], y_temp[test_rel]
+        actual_split_mode = "episode_grouped"
+    else:
+        if split_mode == "episode":
+            logger.warning(
+                "Requested episode-grouped split, but fewer than 5 distinct episode_id groups "
+                "were found; falling back to stratified frame-level split."
+            )
+        X_train, X_temp, y_train, y_temp = train_test_split(
+            X,
+            y,
+            test_size=val_test_ratio,
+            stratify=y,
+            random_state=seed,
+        )
+        X_val, X_test, y_val, y_test = train_test_split(
+            X_temp,
+            y_temp,
+            test_size=rel_test_ratio,
+            stratify=y_temp,
+            random_state=seed,
+        )
+        actual_split_mode = "frame_stratified"
 
     # Fit StandardScaler strictly on X_train to guarantee zero data leakage.
     scaler = StandardScaler()
@@ -117,10 +148,11 @@ def load_and_split_flappy_data(
     X_test_scaled = scaler.transform(X_test).astype(np.float32)
 
     logger.info(
-        "Loaded Flappy dataset (%d rows, %d features): train=%d, val=%d, test=%d | "
+        "Loaded Flappy dataset (%d rows, %d features, split=%s): train=%d, val=%d, test=%d | "
         "flap_rate(train)=%.2f%%, (val)=%.2f%%, (test)=%.2f%%",
         len(y),
         X.shape[1],
+        actual_split_mode,
         len(y_train),
         len(y_val),
         len(y_test),
@@ -140,6 +172,7 @@ def load_and_split_flappy_data(
         "X_val_scaled": X_val_scaled,
         "X_test_scaled": X_test_scaled,
         "scaler": scaler,
+        "split_mode": actual_split_mode,
     }
 
 
@@ -365,6 +398,7 @@ def select_pareto_pruned_trees(
     seed: int = 42,
     max_alpha_candidates: int = 60,
     n_path_samples: int = 80,
+    pruning_metric: str = "macro_f1",
 ) -> tuple[PrunedDecisionTreeModel, list[tuple[str, PrunedDecisionTreeModel, bool]]]:
     """Train DT_Unpruned and select `n_levels` pruned DTs spanning the Pareto curve.
 
@@ -378,7 +412,11 @@ def select_pareto_pruned_trees(
     dt_unpruned.fit(X_train, y_train)
     unpruned_nodes = dt_unpruned.node_count
 
-    dt_val_opt = PrunedDecisionTreeModel(seed=seed, max_alpha_candidates=max_alpha_candidates)
+    dt_val_opt = PrunedDecisionTreeModel(
+        seed=seed,
+        max_alpha_candidates=max_alpha_candidates,
+        pruning_metric=pruning_metric,
+    )
     dt_val_opt.fit(X_train, y_train, X_val, y_val)
     val_opt_nodes = dt_val_opt.node_count
     val_opt_alpha = dt_val_opt.best_ccp_alpha
@@ -545,6 +583,8 @@ def run_flappy_benchmark(
     seed: int = 42,
     dataset_path: Path = config.FLAPPY_DATASET_PATH,
     overwrite: bool = False,
+    split_mode: str = "episode",
+    dt_pruning_metric: str = "macro_f1",
 ) -> dict[str, pd.DataFrame]:
     """Execute the full Flappy Bird BC Pareto + Live Stress Test benchmark."""
     set_all_seeds(seed)
@@ -579,14 +619,20 @@ def run_flappy_benchmark(
     episodes_csv = config.TABLES_DIR / f"{prefix}episodes_raw.csv"
 
     logger.info(
-        "=== Starting Flappy Bird Benchmark (smoke=%s, episodes=%d, seed=%d, overwrite=%s) ===",
+        "=== Starting Flappy Bird Benchmark (smoke=%s, episodes=%d, seed=%d, split=%s, dt_metric=%s, overwrite=%s) ===",
         smoke,
         n_episodes,
         seed,
+        split_mode,
+        dt_pruning_metric,
         overwrite,
     )
 
-    splits = load_and_split_flappy_data(dataset_path=dataset_path, seed=seed)
+    splits = load_and_split_flappy_data(
+        dataset_path=dataset_path,
+        seed=seed,
+        split_mode=split_mode,
+    )
     X_train, X_val, X_test = splits["X_train"], splits["X_val"], splits["X_test"]
     y_train, y_val, y_test = splits["y_train"], splits["y_val"], splits["y_test"]
     X_train_s, X_val_s, X_test_s = (
@@ -687,6 +733,7 @@ def run_flappy_benchmark(
                 seed=seed,
                 max_alpha_candidates=dt_alpha_candidates,
                 n_path_samples=dt_path_samples,
+                pruning_metric=dt_pruning_metric,
             )
 
             clean_models: list[tuple[str, str, BaseTabularModel, bool]] = []
@@ -800,7 +847,11 @@ def run_flappy_benchmark(
             (
                 "DT_Pruned",
                 "DecisionTree_Pruned",
-                lambda: PrunedDecisionTreeModel(seed=seed, max_alpha_candidates=dt_alpha_candidates),
+                lambda: PrunedDecisionTreeModel(
+                    seed=seed,
+                    max_alpha_candidates=dt_alpha_candidates,
+                    pruning_metric=dt_pruning_metric,
+                ),
             ),
             ("XGBoost", "XGBoost", lambda: XGBoostModel(seed=seed, **xgb_overrides)),
             ("MLP", "MLP", lambda: MLPModel(seed=seed, **mlp_overrides)),
@@ -992,6 +1043,8 @@ def run_flappy_benchmark(
             "flappy_benchmark",
             {
                 "seed": seed,
+                "split_mode": splits.get("split_mode", split_mode),
+                "dt_pruning_metric": dt_pruning_metric,
                 "n_eval_episodes": n_episodes,
                 "eval_episode_seed_range": [eval_seeds[0], eval_seeds[-1]],
                 "max_steps_per_episode": max_steps,
@@ -1094,6 +1147,18 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--split-mode",
+        choices=["episode", "frame"],
+        default="episode",
+        help="Split by episode_id (leak-free default) or stratified frames (legacy).",
+    )
+    parser.add_argument(
+        "--dt-pruning-metric",
+        choices=["macro_f1", "balanced_accuracy", "validation_accuracy"],
+        default="macro_f1",
+        help="Validation metric used to select Decision Tree ccp_alpha (default: macro_f1).",
+    )
+    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Ignore existing checkpoints and re-run all models/conditions from scratch.",
@@ -1124,6 +1189,8 @@ def main() -> None:
         seed=args.seed,
         dataset_path=dataset_path,
         overwrite=args.overwrite,
+        split_mode=args.split_mode,
+        dt_pruning_metric=args.dt_pruning_metric,
     )
 
 

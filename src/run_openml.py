@@ -107,8 +107,8 @@ def _evaluate_single_model(
     try:
         model.fit(X_train, y_train, X_val, y_val)
 
+        val_preds = model.predict(X_val)
         with track_duration() as pred_timer:
-            val_preds = model.predict(X_val)
             test_probs = model.predict_proba(X_test)
             test_preds = (test_probs[:, 1] >= 0.5).astype(np.int64)
 

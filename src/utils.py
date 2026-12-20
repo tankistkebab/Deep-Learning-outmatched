@@ -16,7 +16,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import torch
+
+try:
+    import torch
+except ImportError:  # pragma: no cover - allows visualization on CPU-only/lightweight hosts
+    torch = None  # type: ignore[assignment]
 
 import config
 
@@ -54,21 +58,26 @@ def setup_logger(name: str = "tia_project", level: int = logging.INFO) -> loggin
 
 
 def set_all_seeds(seed: int) -> None:
-    """Fix all relevant RNG seeds for full experimental reproducibility."""
+    """Fix all relevant RNG seeds for full experimental reproducibility.
+
+    Note: setting PYTHONHASHSEED at runtime only affects child subprocesses;
+    export PYTHONHASHSEED before invoking Python for strict hash determinism.
+    """
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
     np.random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed(seed)
-        torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
+    if torch is not None:
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed(seed)
+            torch.cuda.manual_seed_all(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
 
 def get_device(preferred: str = "cuda") -> str:
     """Return 'cuda' when preferred and available, otherwise 'cpu'."""
-    if preferred == "cuda" and torch.cuda.is_available():
+    if preferred == "cuda" and torch is not None and torch.cuda.is_available():
         return "cuda"
     return "cpu"
 
@@ -76,7 +85,7 @@ def get_device(preferred: str = "cuda") -> str:
 def clear_cuda_cache() -> None:
     """Explicitly release Python garbage and CUDA cached memory (critical on 8GB VRAM)."""
     gc.collect()
-    if torch.cuda.is_available():
+    if torch is not None and torch.cuda.is_available():
         torch.cuda.empty_cache()
         if hasattr(torch.cuda, "ipc_collect"):
             torch.cuda.ipc_collect()
@@ -84,17 +93,17 @@ def clear_cuda_cache() -> None:
 
 def get_hardware_info() -> dict[str, Any]:
     """Collect GPU, PyTorch, and Python environment details for metadata logging."""
-    cuda_available = torch.cuda.is_available()
+    cuda_available = bool(torch is not None and torch.cuda.is_available())
     info: dict[str, Any] = {
         "python_version": platform.python_version(),
         "os": platform.platform(),
-        "torch_version": torch.__version__,
+        "torch_version": torch.__version__ if torch is not None else None,
         "cuda_available": cuda_available,
-        "cuda_version": torch.version.cuda if cuda_available else None,
-        "gpu_name": torch.cuda.get_device_name(0) if cuda_available else None,
+        "cuda_version": torch.version.cuda if (torch is not None and cuda_available) else None,
+        "gpu_name": torch.cuda.get_device_name(0) if (torch is not None and cuda_available) else None,
         "gpu_vram_mb": (
             round(torch.cuda.get_device_properties(0).total_memory / (1024 ** 2), 1)
-            if cuda_available
+            if (torch is not None and cuda_available)
             else None
         ),
     }

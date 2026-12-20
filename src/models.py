@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 import torch
 import xgboost as xgb
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
 from torch import nn
@@ -158,6 +158,7 @@ class PrunedDecisionTreeModel(BaseTabularModel):
                     )
                     alphas = alphas[indices]
 
+                pruning_metric = str(self.params.get("pruning_metric", "validation_accuracy"))
                 best_score = -1.0
                 best_alpha = 0.0
                 best_model: DecisionTreeClassifier = base_tree
@@ -165,13 +166,19 @@ class PrunedDecisionTreeModel(BaseTabularModel):
                 for alpha in alphas:
                     candidate = DecisionTreeClassifier(**self._base_dt_kwargs(ccp_alpha=float(alpha)))
                     candidate.fit(X_tr, y_tr)
-                    val_acc = float(accuracy_score(y_v, candidate.predict(X_v)))
+                    y_v_pred = candidate.predict(X_v)
+                    if pruning_metric == "balanced_accuracy":
+                        val_score = float(balanced_accuracy_score(y_v, y_v_pred))
+                    elif pruning_metric == "macro_f1":
+                        val_score = float(f1_score(y_v, y_v_pred, average="macro", zero_division=0))
+                    else:
+                        val_score = float(accuracy_score(y_v, y_v_pred))
                     # Tie-break toward higher ccp_alpha (simpler, smaller tree).
-                    if val_acc > best_score or (
-                        np.isclose(val_acc, best_score, atol=1e-12)
+                    if val_score > best_score or (
+                        np.isclose(val_score, best_score, atol=1e-12)
                         and candidate.tree_.node_count < best_model.tree_.node_count
                     ):
-                        best_score = val_acc
+                        best_score = val_score
                         best_alpha = float(alpha)
                         best_model = candidate
 
@@ -276,10 +283,13 @@ class XGBoostModel(BaseTabularModel):
 
     @property
     def node_count(self) -> int:
-        """Total number of tree nodes across all active boosting trees."""
+        """Total number of tree nodes across active boosting trees (0..best_iteration)."""
         if self.model is None:
             return 0
         df = self.model.get_booster().trees_to_dataframe()
+        best_iter = getattr(self.model, "best_iteration", None)
+        if best_iter is not None and "Tree" in df.columns:
+            df = df[df["Tree"] <= int(best_iter)]
         return int(len(df))
 
     def predict_proba(self, X_test: np.ndarray) -> np.ndarray:

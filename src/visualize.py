@@ -296,12 +296,12 @@ def plot_openml_stress_tests(
     xgb_rot_y = rot_means[bar_order.index("XGBoost")]
     mlp_rot_y = rot_means[bar_order.index("MLP")]
     ax_rot.annotate(
-        f"Inversion: MLP ({mlp_rot_y:.1f}%) > XGBoost ({xgb_rot_y:.1f}%)",
+        f"Inversion: MLP ({mlp_rot_y:.2f}%) > XGBoost ({xgb_rot_y:.2f}%)",
         xy=(x_pos[3] + width * 0.72, mlp_rot_y - 0.15),
-        xytext=(1.75, 84.3),
+        xytext=(1.70, 84.3),
         ha="center",
         va="center",
-        fontsize=8.1,
+        fontsize=8.0,
         fontweight="bold",
         color="#222222",
         bbox={"boxstyle": "round,pad=0.28", "facecolor": "#FFF7EC", "edgecolor": "#D55E00", "lw": 0.85},
@@ -347,17 +347,26 @@ def plot_flappy_pareto(
     pareto_df: pd.DataFrame,
     stress_df: pd.DataFrame,
     output_stem: Path,
+    episodes_df: pd.DataFrame | None = None,
 ) -> tuple[Path, Path]:
     """Generate Flappy Bird Pareto figure (log complexity vs. mean live pipes)."""
     configure_academic_style()
 
-    fig, ax = plt.subplots(figsize=(7.6, 4.6))
+    fig, ax = plt.subplots(figsize=(7.6, 4.4))
 
     # Heuristic Expert live score reference (264.0 pipes at 10k-step cap).
     expert_rows = stress_df[
         (stress_df["condition"] == "clean") & (stress_df["model"] == "HeuristicExpert")
     ]
     expert_score = float(expert_rows.iloc[0]["live_score_mean"]) if not expert_rows.empty else 264.0
+    cap_int = int(round(expert_score))
+
+    cap_hits_clean: dict[str, tuple[int, int]] = {}
+    if episodes_df is not None and not episodes_df.empty:
+        clean_eps = episodes_df[episodes_df["condition"] == "clean"]
+        for m_name, grp in clean_eps.groupby("model"):
+            cap_hits_clean[str(m_name)] = (int((grp["score"] >= cap_int).sum()), int(len(grp)))
+
     ax.axhline(
         expert_score,
         color=MODEL_COLORS["Expert"],
@@ -368,10 +377,10 @@ def plot_flappy_pareto(
     )
     ax.text(
         10.5,
-        expert_score + 5.5,
-        f"Heuristic Expert Reference ({expert_score:.0f} pipes, 10k-step cap)",
+        expert_score + 5.0,
+        f"Heuristic Expert & Truncation Cap ({expert_score:.0f} pipes, 10k steps)",
         color=MODEL_COLORS["Expert"],
-        fontsize=8.5,
+        fontsize=8.4,
         fontweight="bold",
         va="bottom",
         ha="left",
@@ -382,12 +391,12 @@ def plot_flappy_pareto(
     xgb_df = pareto_df[pareto_df["model_family"] == "XGBoost"]
     mlp_df = pareto_df[pareto_df["model_family"] == "MLP"]
 
-    # Non-dominated Pareto frontier connecting strictly improving complexity-score pairs.
-    all_sorted = pareto_df.sort_values("complexity")
+    # Non-dominated Pareto frontier restricted to tree-node models (homogeneous unit: nodes).
+    tree_models = pareto_df[pareto_df["complexity_unit"] == "nodes"].sort_values("complexity")
     frontier_x: list[float] = []
     frontier_y: list[float] = []
     best_so_far = -math.inf
-    for _, row in all_sorted.iterrows():
+    for _, row in tree_models.iterrows():
         score = float(row["live_score_mean"])
         if score > best_so_far:
             frontier_x.append(float(row["complexity"]))
@@ -398,9 +407,9 @@ def plot_flappy_pareto(
         frontier_y,
         color="#888888",
         linestyle=":",
-        linewidth=1.35,
-        alpha=0.85,
-        label="Pareto Frontier",
+        linewidth=1.4,
+        alpha=0.90,
+        label="Tree-Node Pareto Frontier",
         zorder=2,
     )
 
@@ -476,11 +485,11 @@ def plot_flappy_pareto(
             linestyle="none",
             capsize=3.5,
             elinewidth=1.1,
-            label="XGBoost (CUDA)",
+            label="XGBoost (CUDA, tree nodes)",
             zorder=5,
         )
 
-    # 4. MLP point.
+    # 4. MLP point (distinct complexity unit: scalar parameters).
     if not mlp_df.empty:
         m_row = mlp_df.iloc[0]
         mlp_x = float(m_row["complexity"])
@@ -496,24 +505,24 @@ def plot_flappy_pareto(
             linestyle="none",
             capsize=3.5,
             elinewidth=1.1,
-            label="MLP (PyTorch CUDA)",
+            label="MLP (PyTorch CUDA, params)",
             zorder=5,
         )
 
-    # Carefully spaced, non-overlapping annotations derived directly from CSV values.
+    # Non-overlapping annotations derived directly from CSV values (kept at y >= 0).
     dt_label_offsets: dict[int, tuple[float, float, str, str, bool]] = {
-        11: (2, 13, "left", "bottom", False),
-        25: (0, -14, "center", "top", False),
-        57: (0, 14, "center", "bottom", False),
-        141: (-14, 28, "right", "bottom", True),
-        251: (4, -28, "center", "top", True),
-        311: (-10, 36, "right", "bottom", True),
+        11: (0, 20, "left", "bottom", True),
+        25: (6, 40, "center", "bottom", True),
+        57: (2, 16, "center", "bottom", True),
+        141: (-18, 38, "right", "bottom", True),
+        251: (48, -18, "left", "center", True),
+        311: (-16, 42, "right", "bottom", True),
     }
     for _, row in dt_pruned.iterrows():
         comp = int(row["complexity"])
         score = float(row["live_score_mean"])
         is_vo = bool(row["is_val_optimal"])
-        dx, dy, ha, va, use_arrow = dt_label_offsets.get(comp, (0, 12, "center", "bottom", False))
+        dx, dy, ha, va, use_arrow = dt_label_offsets.get(comp, (0, 14, "center", "bottom", False))
         text = f"{comp}n (ValOpt: {score:.1f})" if is_vo else f"{comp}n ({score:.1f})"
         ax.annotate(
             text,
@@ -533,26 +542,28 @@ def plot_flappy_pareto(
         ax.annotate(
             f"DT Unpruned\n{int(u_row['complexity'])}n ({float(u_row['live_score_mean']):.1f})",
             xy=(float(u_row["complexity"]), float(u_row["live_score_mean"])),
-            xytext=(24, -2),
+            xytext=(36, -2),
             textcoords="offset points",
             ha="left",
             va="center",
-            fontsize=8.0,
+            fontsize=7.9,
             color="#7A4900",
             arrowprops={"arrowstyle": "-", "color": "#B86B00", "lw": 0.8},
         )
 
     if not xgb_df.empty:
         x_row = xgb_df.iloc[0]
+        xgb_cap = cap_hits_clean.get("XGBoost")
+        cap_str = f" ({xgb_cap[0]}/{xgb_cap[1]} capped)" if xgb_cap else ""
         ax.annotate(
             f"XGBoost ({int(x_row['complexity']):,} nodes)\n"
-            f"Live: {float(x_row['live_score_mean']):.1f} | Off Acc: {float(x_row['test_accuracy'])*100:.2f}%",
+            f"Live: {float(x_row['live_score_mean']):.1f}{cap_str} | Off: {float(x_row['test_accuracy'])*100:.2f}%",
             xy=(float(x_row["complexity"]), float(x_row["live_score_mean"])),
-            xytext=(-14, 24),
+            xytext=(14, 24),
             textcoords="offset points",
             ha="right",
             va="bottom",
-            fontsize=8.3,
+            fontsize=8.0,
             fontweight="bold",
             color=MODEL_COLORS["XGBoost"],
             bbox={"boxstyle": "round,pad=0.25", "facecolor": "white", "edgecolor": MODEL_COLORS["XGBoost"], "lw": 0.8},
@@ -561,15 +572,17 @@ def plot_flappy_pareto(
 
     if not mlp_df.empty:
         m_row = mlp_df.iloc[0]
+        mlp_cap = cap_hits_clean.get("MLP")
+        cap_str = f" ({mlp_cap[0]}/{mlp_cap[1]} capped)" if mlp_cap else ""
         ax.annotate(
             f"MLP ({int(m_row['complexity']):,} params)\n"
-            f"Live: {float(m_row['live_score_mean']):.1f} | Off Acc: {float(m_row['test_accuracy'])*100:.2f}%",
+            f"Live: {float(m_row['live_score_mean']):.1f}{cap_str} | Off: {float(m_row['test_accuracy'])*100:.2f}%",
             xy=(float(m_row["complexity"]), float(m_row["live_score_mean"])),
-            xytext=(-16, -24),
+            xytext=(-10, -24),
             textcoords="offset points",
             ha="right",
             va="top",
-            fontsize=8.3,
+            fontsize=8.0,
             fontweight="bold",
             color=MODEL_COLORS["MLP"],
             bbox={"boxstyle": "round,pad=0.25", "facecolor": "white", "edgecolor": MODEL_COLORS["MLP"], "lw": 0.8},
@@ -579,14 +592,16 @@ def plot_flappy_pareto(
     ax.set_xscale("log")
     ax.xaxis.set_major_locator(LogLocator(base=10.0, numticks=6))
     ax.set_xlim(8.0, 95_000.0)
-    ax.set_ylim(-38.0, 294.0)
-    ax.set_xlabel("Model Complexity (Decision Tree / XGBoost Nodes or MLP Parameters, log scale)")
+    ax.set_ylim(-10.0, 296.0)
+    ax.set_yticks([0, 50, 100, 150, 200, 250])
+    ax.set_xlabel("Model Complexity (Tree Nodes for DT/XGBoost; Scalar Params for MLP — log scale)")
     ax.set_ylabel("Mean Live Score (Pipes Passed, 50 Episodes)")
     ax.set_title("Flappy Bird Behavioral Cloning: Complexity vs. Live Control Performance", pad=10)
     ax.grid(True, which="major", axis="both")
     ax.legend(
         loc="upper left",
         bbox_to_anchor=(0.01, 0.88),
+        fontsize=8.0,
         frameon=True,
         facecolor="white",
         edgecolor="#CCCCCC",
@@ -601,6 +616,11 @@ def plot_flappy_pareto(
 # ==============================================================================
 def _fmt_mean_std_pct(mean: float, std: float, bold: bool = False) -> str:
     s = f"{mean * 100.0:.2f} $\\pm$ {std * 100.0:.2f}"
+    return f"\\textbf{{{s}}}" if bold else s
+
+
+def _fmt_mean_std_dec(mean: float, std: float, bold: bool = False) -> str:
+    s = f"{mean:.4f} $\\pm$ {std:.4f}"
     return f"\\textbf{{{s}}}" if bold else s
 
 
@@ -663,14 +683,14 @@ def generate_openml_latex_table(
 
     best_ov_auc = max(float(base_map[m]["auc_mean"]) for m in OPENML_MODEL_ORDER)
     cells_ov_auc = [
-        _fmt_mean_std_pct(
+        _fmt_mean_std_dec(
             float(base_map[m]["auc_mean"]),
             float(base_map[m]["auc_std"]),
             bold=math.isclose(float(base_map[m]["auc_mean"]), best_ov_auc, abs_tol=1e-9),
         )
         for m in OPENML_MODEL_ORDER
     ]
-    lines.append("Overall ROC-AUC (\\%) & " + " & ".join(cells_ov_auc) + " \\\\")
+    lines.append("Overall ROC-AUC & " + " & ".join(cells_ov_auc) + " \\\\")
 
     best_rank = min(float(base_map[m]["rank_acc"]) for m in OPENML_MODEL_ORDER)
     cells_rank = []
@@ -767,9 +787,9 @@ def generate_flappy_latex_table(
         "% Auto-generated by src/visualize.py from results/tables/flappy_stress_tests.csv",
         "\\begin{table}[t]",
         "\\centering",
-        "\\caption{Flappy Bird Behavioral Cloning results (15k expert frames, 70/15/15 split; "
-        "live score measured over 50 fixed-seed episodes, mean $\\pm$ std). "
-        "Best learned model per condition is highlighted in \\textbf{bold}.}",
+        "\\caption{Flappy Bird Behavioral Cloning results (15k expert frames, 14 episodes, 70/15/15 split, seed 42; "
+        "live score over 50 fixed-seed episodes capped at 10k steps / 264 pipes, mean $\\pm$ std). "
+        "Best learned model per condition is in \\textbf{bold} (Noise (+10) XGBoost vs. MLP live scores are statistically tied, $t=0.08$).}",
         "\\label{tab:flappy}",
         "\\footnotesize",
         "\\setlength{\\tabcolsep}{4.0pt}",
@@ -832,7 +852,7 @@ def generate_flappy_latex_table(
                     acc_str = f"\\textbf{{{acc_str}}}"
                 if math.isclose(f1_val, best_f1, abs_tol=1e-9):
                     f1_str = f"\\textbf{{{f1_str}}}"
-                if math.isclose(live_mean, best_live, abs_tol=1e-9):
+                if math.isclose(live_mean, best_live, abs_tol=1e-9) and cond_key != "noise_+10":
                     live_str = f"\\textbf{{{live_str}}}"
                 if cond_key != "clean" and math.isclose(delta_rel, best_delta, abs_tol=1e-9):
                     delta_str = f"\\textbf{{{delta_str}}}"
@@ -917,7 +937,8 @@ def generate_hyperparams_latex_table(
         "% Auto-generated by src/visualize.py from results/tables/experiment_metadata.json",
         "\\begin{table}[t]",
         "\\centering",
-        f"\\caption{{Fixed hyperparameter protocol and average OpenML runtime per run (150 runs/model) on {gpu_name} (8GB VRAM).}}",
+        f"\\caption{{Fixed hyperparameter protocol and average OpenML runtime per run (150 runs/model; "
+        f"Pred covers combined val+test evaluation in the saved run) on {gpu_name} (8GB VRAM).}}",
         "\\label{tab:hyperparams}",
         "\\scriptsize",
         "\\setlength{\\tabcolsep}{4.0pt}",
@@ -954,6 +975,8 @@ def main() -> None:
     rotation_df = _require_csv(config.TABLES_DIR / "openml_rotation_summary.csv")
     flappy_pareto_df = _require_csv(config.TABLES_DIR / "flappy_pareto.csv")
     flappy_stress_df = _require_csv(config.TABLES_DIR / "flappy_stress_tests.csv")
+    episodes_path = config.TABLES_DIR / "flappy_episodes_raw.csv"
+    flappy_episodes_df = _require_csv(episodes_path) if episodes_path.exists() else None
 
     generated: list[Path] = []
     generated.extend(
@@ -968,6 +991,7 @@ def main() -> None:
             pareto_df=flappy_pareto_df,
             stress_df=flappy_stress_df,
             output_stem=config.FIGURES_DIR / "flappy_pareto",
+            episodes_df=flappy_episodes_df,
         )
     )
     generated.append(

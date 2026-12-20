@@ -1,0 +1,184 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{combelow}
+\DeclareUnicodeCharacter{0218}{\cb{S}}
+\DeclareUnicodeCharacter{0219}{\cb{s}}
+\DeclareUnicodeCharacter{021A}{\cb{T}}
+\DeclareUnicodeCharacter{021B}{\cb{t}}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,left=1.38cm,right=1.38cm,top=1.35cm,bottom=1.40cm,columnsep=0.48cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{stfloats}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[font=small,labelfont=bf,skip=2pt]{caption}
+\usepackage[hidelinks]{hyperref}
+
+% Float fraction tuning so single-column figures/tables sit cleanly on Page 2
+\renewcommand{\topfraction}{0.90}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.80}
+\renewcommand{\dbltopfraction}{0.90}
+\renewcommand{\dblfloatpagefraction}{0.80}
+
+% Compact academic spacing: 2 pages max for body + 1 page exclusively for References
+\titlespacing*{\section}{0pt}{4.2pt plus 0.8pt minus 0.5pt}{1.8pt plus 0.5pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.5em}{}
+\setlist[itemize]{leftmargin=1.0em,itemsep=0.6pt,topsep=1pt,parsep=0pt}
+\setlength{\textfloatsep}{4.5pt plus 1pt minus 0.5pt}
+\setlength{\dbltextfloatsep}{4.5pt plus 1pt minus 0.5pt}
+\setlength{\intextsep}{4pt plus 1pt minus 0.5pt}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0.8em}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+{\Large\bfseries Tree-Based Models vs.\ Deep Learning on Tabular Data and Control:\\
+A Reproduction of Grinsztajn et al.\ (2022) with TabPFN v2 and Flappy Bird\par}
+\vspace{2.5pt}
+{\normalsize\bfseries Dincă Ștefan Adrian}\quad$\cdot$\quad
+{\small Department of Computer Science, UNIVERSITY POLITEHNICA OF BUCHAREST}\\
+{\small\texttt{adrianstefandinca@yahoo.com}}
+\end{center}
+\vspace{1.5pt}
+\noindent\textbf{Abstract.}\ {\small Tree-based ensembles remain the default choice for medium-sized tabular data, outperforming standard neural networks. We reproduce the numerical classification benchmark and feature-space stress tests of Grinsztajn et al.\ (NeurIPS 2022) across five OpenML Suite~337 datasets using a leak-free 5-seed pipeline, and extend it in two directions: (1)~benchmarking the tabular foundation model \textbf{TabPFN~v2}, and (2)~transferring the same model families, pruning analysis, and stress tests to closed-loop control (\texttt{FlappyBird-v0} via Behavioral Cloning). On OpenML, XGBoost outperforms MLPs (79.08\% vs.\ 75.04\%), MLPs degrade most under Gaussian noise ($-2.63$\,pp), and orthogonal rotations invert the ranking on all five datasets (75.12\% vs.\ 73.85\%). TabPFN~v2 achieves the highest accuracy (80.70\%) but loses $-3.82$\,pp under rotation and incurs high in-context prediction latency (13.16\,s vs.\ $<0.02$\,s). In live Flappy Bird control, despite XGBoost leading offline (99.29\% accuracy, 0.9982 AUC), the MLP dominates closed-loop survival (218.3 vs.\ 97.3 pipes; 35/50 vs.\ 2/50 capped at 264 pipes), consistent with native representation of the expert's oblique linear boundary and higher minority recall—until 10 Gaussian noise features slash MLP survival by $-77.0\%$, yielding a statistical tie with XGBoost (50.3 vs.\ 51.1 pipes, $t=0.08$).}
+\vspace{4pt}
+]
+
+\section{Introduction}
+Despite deep learning's dominance in vision and language, Grinsztajn et al.\ \cite{grinsztajn2022} showed that gradient-boosted decision trees (GBDTs) still outperform neural networks on typical tabular data, citing three inductive biases: neural networks are overly smooth for irregular targets, sensitive to uninformative features, and approximately rotation-invariant whereas tabular features carry axis-aligned meaning.
+
+\begin{table*}[b]
+\centering
+\caption{OpenML Suite~337 results (5 datasets $\times$ 5 seeds, macro-avg.\ mean $\pm$ std; best per column in \textbf{bold}; TabPFN and DT tie on Noise $\Delta$). Under orthogonal rotation, XGBoost drops below MLP on every individual dataset.}
+\label{tab:openml}
+\footnotesize
+\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model} & \textbf{Baseline Acc (\%)} & \textbf{ROC-AUC} & \textbf{Avg Rank} & \textbf{Noise $p{=}1.0$ ($\Delta$\,pp)} & \textbf{Rotated Acc (\%)} & \textbf{Rot.\ $\Delta$ (pp)} & \textbf{Fit / Pred (s)} \\
+\midrule
+TabPFN v2 (CUDA)       & \textbf{80.70 $\pm$ 0.60} & \textbf{0.8831 $\pm$ 0.0059} & \textbf{1.20} & \textbf{80.30 $\pm$ 0.44} (\textbf{$-$0.40}) & \textbf{76.88 $\pm$ 0.60} & $-$3.82 & 0.39 / 13.16 \\
+XGBoost (CUDA)         & 79.08 $\pm$ 0.32          & 0.8661 $\pm$ 0.0022          & 1.80          & 78.01 $\pm$ 0.42 ($-$1.07)                   & 73.85 $\pm$ 0.70          & $-$5.23 & 1.23 / 0.015 \\
+Decision Tree (Pruned) & 75.65 $\pm$ 0.41          & 0.8112 $\pm$ 0.0028          & 3.40          & 75.23 $\pm$ 0.41 ($-$0.42)                   & 70.08 $\pm$ 0.67          & $-$5.57 & 3.21 / 0.0004 \\
+MLP (PyTorch CUDA)     & 75.04 $\pm$ 0.40          & 0.8237 $\pm$ 0.0032          & 3.60          & 72.40 $\pm$ 0.54 ($-$2.63)                   & 75.12 $\pm$ 0.34          & \textbf{$+$0.09} & 4.97 / 0.005 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+We reproduce the numerical classification benchmark and both feature-space stress tests from \cite{grinsztajn2022} on five OpenML datasets, adding two extensions:
+\begin{itemize}
+\item \textbf{Tabular Foundation Model:} Evaluating \textbf{TabPFN~v2} \cite{hollmann2025} on identical splits and stress tests to assess its inductive bias and inference-latency trade-off.
+\item \textbf{Closed-Loop Control:} Applying Decision Trees, XGBoost, and MLPs—with pruning and live stress tests—to \texttt{FlappyBird-v0} via Behavioral Cloning to test whether offline rankings hold under compounding covariate shift.
+\end{itemize}
+
+\section{Experimental Setup and Methodology}
+All runs used one NVIDIA RTX~4060 Laptop GPU (8\,GB VRAM) with deterministic seeding: five seeds ($\{42..46\}$) on OpenML, and one training seed ($42$) over 50 fixed evaluation episodes on Flappy Bird.
+
+\textbf{OpenML Benchmark.} We use five numerical binary tasks from Suite~337: \texttt{electricity} (\#44120), \texttt{california} (\#45028), \texttt{credit} (\#44089), \texttt{bank-marketing} (\#44126), and \texttt{eye\_movements} (\#44130). Datasets $>10{,}000$ rows are stratified-subsampled to 10,000 per seed and split 70/15/15 (7,000 train rows; 5,325 on \texttt{eye\_movements}). Median imputation and \texttt{StandardScaler} are fitted strictly on \texttt{X\_train}.
+
+\textbf{Models and Protocol.} Under a unified API (150-run avg.\ fit / combined val+test predict times in Table~\ref{tab:openml}): (1)~\textbf{Decision Tree (Pruned)}, selecting \texttt{ccp\_alpha} on val accuracy (baseline fit 1.93\,s); (2)~\textbf{XGBoost} \cite{chen2016} (\texttt{hist}, CUDA, \texttt{depth=6}, \texttt{lr=0.05}, \texttt{early\_stop=20}; baseline 0.97\,s); (3)~\textbf{MLP} (PyTorch CUDA, $[256,128,64]$, ReLU, BatchNorm, Dropout~0.1, \texttt{AdamW} $10^{-3}$, patience~15, max 100 epochs; baseline 7.54\,s); and (4)~\textbf{TabPFN~v2} (Apache-2.0, CUDA, using all train rows $\le 7{,}000$; baseline 0.35\,s / 10.12\,s; 150-run avg.\ 0.39\,s / \textbf{13.16\,s}). Because TabPFN shifts compute into in-context inference, it is slowest end-to-end and excluded from the 10k-step Flappy Bird loop. Unlike \cite{grinsztajn2022} (random search + quantile transforms for NNs), our budget uses fixed architectures with \texttt{StandardScaler} and early stopping (Section~\ref{sec:limits}).
+
+\textbf{Stress Tests.} Following \cite{grinsztajn2022}: (1)~\textit{Uninformative Features} appends $\lceil p\cdot d\rceil$ i.i.d.\ $\mathcal{N}(0,1)$ columns ($p\in\{0,0.25,0.5,0.75,1\}$); (2)~\textit{Orthogonal Rotation} applies $X'=X_{\text{scaled}}R$ with a random orthogonal $R\in\mathbb{R}^{d\times d}$ per seed.
+
+\textbf{Flappy Bird Behavioral Cloning.} In \texttt{FlappyBird-v0} (\texttt{use\_lidar=False}, 12 features), a Markovian expert (hitting the 10k-step cap of $264.0\pm 0.0$ pipes on all 50 episodes) collects 15,000 frames across 14 episodes (94.59\% no-flap, 5.41\% flap) with safety-filtered off-policy perturbations (5\% attempted, 214/15,000 = 1.43\% accepted; DART-inspired \cite{laskey2017} recovery coverage) while recording clean expert labels. Models train with seed~42 on a stratified 70/15/15 frame split and are evaluated offline and live over 50 fixed-seed episodes (10k-step / 264-pipe cap) under clean, $+10$ noise, and rotated observations.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.64\textwidth]{../results/figures/stress_tests.pdf}
+\caption{OpenML Suite~337 inductive-bias stress tests (5 datasets $\times$ 5 seeds). \textbf{Left:} Mean accuracy under uninformative Gaussian features ($p\in[0,1]$). \textbf{Right:} Original vs.\ rotated accuracy, showing XGBoost dropping below the rotation-invariant MLP.}
+\label{fig:stress}
+\end{figure*}
+
+\section{OpenML Reproduction and TabPFN Analysis}
+Table~\ref{tab:openml} and Figure~\ref{fig:stress} summarize the 600 OpenML runs:
+
+\textbf{Baseline Hierarchy.} XGBoost (79.08\%) beats MLP (75.04\%) by $+4.05$\,pp ($t=32.74$), winning on 5/5 datasets. Although Pruned DT (75.65\%) edges out MLP in mean accuracy, MLP beats DT on \texttt{california} ($+4.01$\,pp), \texttt{bank-marketing} ($+1.52$\,pp), and \textbf{ROC-AUC on 4/5 datasets} (0.8237 vs.\ 0.8112); DT's accuracy edge stems mainly from \texttt{credit} ($-5.85$\,pp for MLP, where \texttt{StandardScaler} on heavy-tailed outliers triggers early stopping near epoch~6). TabPFN~v2 ranks first overall (80.70\%, rank~1.20, 0.8831 AUC), led by \texttt{eye\_movements} (70.46\% vs.\ 64.31\% XGBoost, $+6.15$\,pp—76\% of the aggregate margin) and \texttt{california} (91.49\% vs.\ 89.72\%), while tying XGBoost within $\pm 0.17$\,pp on \texttt{bank-marketing}, \texttt{credit}, and \texttt{electricity}.
+
+\textbf{Uninformative Features.} At $p=1.0$, MLP drops most ($-2.63$\,pp, $t=-9.10$), whereas axis-aligned splits filter noise well ($-0.42$\,pp DT, $-1.07$\,pp XGBoost). TabPFN~v2 ($-0.40$\,pp) and Pruned DT ($-0.42$\,pp) tie as most noise-robust.
+
+\textbf{Orthogonal Rotation.} Rotating features reproduces \cite{grinsztajn2022}: MLP is invariant ($+0.09$\,pp, $t=0.54$), while XGBoost ($-5.23$\,pp) and DT ($-5.57$\,pp) drop sharply, causing XGBoost (73.85\%) to fall below MLP (75.12\%) on \textbf{all five datasets} ($+1.28$\,pp, $t=5.22$). TabPFN~v2 loses $-3.82$\,pp ($-9.63$\,pp on \texttt{eye\_movements}), showing an axis-aligned prior yet keeping top rotated accuracy (76.88\%).
+
+\section{Tabular Control Case Study: Flappy Bird}
+Table~\ref{tab:flappy} and Figure~\ref{fig:pareto} compare offline metrics with live survival over 50 episodes (right-censored at 264 pipes).
+
+\textbf{Offline vs.\ Live Reversal.} On clean states, XGBoost leads offline (99.29\% Acc, 0.9639 F1, 0.9982 AUC), yet \textbf{MLP dominates live flight} ($218.3\pm 80.2$ pipes, median 264.0, \textbf{35/50 capped}, vs.\ $97.3\pm 83.4$, median 76.0, 2/50 capped for XGBoost; $t=8.61$). Two mechanisms explain this: (1)~the expert's core rule is an \textbf{oblique linear threshold} ($y + v_y - p_b > c$), represented natively by MLP's first linear layer but approximated as jagged staircases by trees; and (2)~at threshold 0.5, MLP yields higher Balanced Accuracy (95.46\% vs.\ 94.60\%) and \texttt{flap} recall ($\approx 91.8\%$ vs.\ $89.4\%$), reducing fatal misses under shift.
+
+\textbf{Pruning Analysis.} Below 141 nodes (11--57$n$), offline accuracy stays deceptively high (96.2\%--97.3\%) while live survival collapses (0.7--2.3 pipes). Tuning \texttt{ccp\_alpha} via raw \texttt{validation\_accuracy} (\texttt{DT\_Pruned}, 251$n$, 22.2 pipes) over-prunes minority \texttt{flap} splits and scores worse than \texttt{DT\_Unpruned} (383$n$, 33.5 pipes; $t=-2.68$). Post-hoc lightly pruned \texttt{DT\_L6} (311$n$, 37.9 pipes) is statistically indistinguishable from unpruned ($t=1.04$, $p\approx 0.30$).
+
+\begin{figure}[!b]
+\centering
+\includegraphics[width=0.88\columnwidth]{../results/figures/flappy_pareto.pdf}
+\caption{Flappy Bird complexity vs.\ live pipes (50 episodes; tree nodes for DT/XGBoost, params for MLP). Dotted frontier spans tree-node models only.}
+\label{fig:pareto}
+\end{figure}
+
+\textbf{Live Stress Tests.} Adding 10 $\mathcal{N}(0,1)$ noise features slashes MLP survival by $-77.0\%$ ($50.3\pm 54.0$, median 47.0), erasing its clean lead and reducing MLP and XGBoost ($51.1\pm 45.3$, median 39.0) to a \textbf{statistical tie} ($+0.80$ pipes, $t=0.08$, $p\approx 0.93$). Pruning protects the single tree under noise (19.5 vs.\ 13.2). Under rotation, single trees collapse ($-89.1\%$/$-73.5\%$), while MLP keeps strong flight (176.2 pipes, 22/50 capped) despite a $-19.3\%$ drop (Bal.\ Acc $95.46\%\to 93.11\%$, reflecting \texttt{AdamW}'s imperfect rotation invariance, 1-seed variance, and compounding); XGBoost drops less ($-27.3\%$) since the clean boundary was already oblique.
+
+\begin{table}[t]
+\centering
+\caption{Flappy Bird BC: offline vs.\ live survival over 50 episodes (seed~42, 264-pipe cap; $n$: nodes, $p$: params). Noise (+10) XGBoost vs.\ MLP ties ($t=0.08$); saved XGBoost nodes include 20 early-stop tail trees.}
+\label{tab:flappy}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Cond.} & \textbf{Model} & \textbf{Acc (\%)/F1} & \textbf{Live Pipes} & \textbf{Cap} & \textbf{$\Delta$ Live} \\
+\midrule
+Clean & \textit{Expert} & 100.0 / 1.000 & 264.0 $\pm$ 0.0 & 50/50 & --- \\
+      & DT (Pruned, 251$n$)   & 98.6 / .933 & 22.2 $\pm$ 20.6 & 0/50 & --- \\
+      & DT (Unpr., 383$n$)    & 98.8 / .940 & 33.5 $\pm$ 27.9 & 0/50 & --- \\
+      & XGBoost (19.4k\,$n$)  & \textbf{99.3 / .964} & 97.3 $\pm$ 83.4 & 2/50 & --- \\
+      & MLP (45.4k\,$p$)      & 98.7 / .939 & \textbf{218.3 $\pm$ 80.2} & 35/50 & --- \\
+\midrule
+Noise & DT (Pruned, 109$n$)   & 98.0 / .901 & 19.5 $\pm$ 17.8 & 0/50 & \textbf{$-$11.9\%} \\
+(+10) & DT (Unpr., 353$n$)    & 97.5 / .881 & 13.2 $\pm$ 13.0 & 0/50 & $-$60.5\% \\
+      & XGBoost (17.7k\,$n$)  & \textbf{99.0 / .947} & 51.1 $\pm$ 45.3 & 0/50 & $-$47.5\% \\
+      & MLP (48.0k\,$p$)      & 97.4 / .873 & 50.3 $\pm$ 54.0 & 1/50 & $-$77.0\% \\
+\midrule
+Rot.  & DT (Pruned, 73$n$)    & 97.0 / .848 & 2.4 $\pm$ 3.1   & 0/50 & $-$89.1\% \\
+      & DT (Unpr., 399$n$)    & 97.2 / .855 & 8.9 $\pm$ 7.7   & 0/50 & $-$73.5\% \\
+      & XGBoost (12.9k\,$n$)  & 98.2 / .908 & 70.7 $\pm$ 76.8 & 2/50 & $-$27.3\% \\
+      & MLP (45.4k\,$p$)      & \textbf{98.7 / .935} & \textbf{176.2 $\pm$ 92.6} & 22/50 & \textbf{$-$19.3\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Conclusion}
+\label{sec:limits}
+\textbf{Limitations.} On OpenML, fixed models with standard scaling—not quantile transforms and random search \cite{grinsztajn2022}—penalize MLP on heavy-tailed tasks (\texttt{credit}), though stress trends hold. Our suite spans five datasets ($\le 10$k rows), and TabPFN~v2's 10--13\,s prediction latency precludes live control. In Flappy Bird, training used one seed ($42$) and a frame split across 14 episodes (allowing adjacent-frame correlation that inflates offline metrics), live scores are right-censored at 264 pipes (distorting mean $\pm$ std and $\%$ drops), and thresholds stayed at 0.5 without tuning for the 5.41\% \texttt{flap} class.
+
+\textbf{Conclusion.} We reproduced the noise-sensitivity and rotation-invariance findings of \cite{grinsztajn2022} on OpenML Suite~337 and showed that TabPFN~v2 sets a strong accuracy baseline (80.70\%, led by \texttt{eye\_movements} and \texttt{california}) while staying rotation-sensitive ($-3.82$\,pp) and trading fit speed for high inference latency. In Flappy Bird BC, offline accuracy failed to predict live survival: despite XGBoost leading offline (99.29\% Acc, 0.9982 AUC), MLP more than doubled live survival (218.3 vs.\ 97.3 pipes; 35/50 vs.\ 2/50 capped), consistent with native representation of the expert's oblique linear boundary ($y + v_y - p_b > c$) and higher minority recall under shift. Adding 10 Gaussian noise features erased this edge ($-77.0\%$), yielding a statistical tie with XGBoost ($\approx 50$--51 pipes).
+
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{grinsztajn2022}
+L.~Grinsztajn, E.~Oyallon, and G.~Varoquaux.
+Why do tree-based models still outperform deep learning on typical tabular data?
+In \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 2022.
+
+\bibitem{hollmann2025}
+N.~Hollmann, S.~M\"uller, L.~Purucker, A.~Krishnakumar, M.~K\"orfer, S.~B.~Hoo, R.~T.~Schirrmeister, and F.~Hutter.
+Accurate predictions on small data with a tabular foundation model.
+\textit{Nature}, 637:319--326, 2025.
+
+\bibitem{chen2016}
+T.~Chen and C.~Guestrin.
+XGBoost: A scalable tree boosting system.
+In \textit{Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pages 785--794, 2016.
+
+\bibitem{laskey2017}
+M.~Laskey, J.~Lee, R.~Fox, A.~Dragan, and K.~Goldberg.
+DART: Noise injection for robust imitation learning.
+In \textit{Conference on Robot Learning (CoRL)}, pages 143--156, 2017.
+\end{thebibliography}
+
+\end{document}

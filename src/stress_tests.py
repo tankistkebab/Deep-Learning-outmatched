@@ -192,13 +192,19 @@ class GaussianNoiseLiveTransform:
     ) -> None:
         self.n_noise_cols = int(n_noise_cols)
         self.scaler = scaler
+        self._mean: np.ndarray | None = (
+            np.asarray(scaler.mean_, dtype=np.float32) if scaler is not None else None
+        )
+        self._scale: np.ndarray | None = (
+            np.asarray(scaler.scale_, dtype=np.float32) if scaler is not None else None
+        )
         self.rng = np.random.default_rng(int(seed))
 
     def transform(self, obs: np.ndarray) -> np.ndarray:
         """Transform a single 1D observation (d,) into a 2D array (1, d + n_noise_cols)."""
         x = np.asarray(obs, dtype=np.float32).reshape(1, -1)
-        if self.scaler is not None:
-            x = self.scaler.transform(x).astype(np.float32)
+        if self._mean is not None and self._scale is not None:
+            x = ((x - self._mean) / self._scale).astype(np.float32)
         if self.n_noise_cols <= 0:
             return x
         noise = self.rng.standard_normal((1, self.n_noise_cols), dtype=np.float32)
@@ -210,10 +216,12 @@ class OrthogonalRotationLiveTransform:
 
     def __init__(self, scaler: StandardScaler, rotation_matrix: np.ndarray) -> None:
         self.scaler = scaler
+        self._mean = np.asarray(scaler.mean_, dtype=np.float32)
+        self._scale = np.asarray(scaler.scale_, dtype=np.float32)
         self.rotation_matrix = np.asarray(rotation_matrix, dtype=np.float32)
 
     def transform(self, obs: np.ndarray) -> np.ndarray:
         """Transform a single 1D observation (d,) into rotated (1, d) features."""
         x = np.asarray(obs, dtype=np.float32).reshape(1, -1)
-        x_scaled = self.scaler.transform(x).astype(np.float32)
+        x_scaled = ((x - self._mean) / self._scale).astype(np.float32)
         return (x_scaled @ self.rotation_matrix).astype(np.float32)
